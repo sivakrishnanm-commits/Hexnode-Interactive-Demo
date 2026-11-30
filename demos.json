@@ -22,5 +22,11 @@
     "description": "Interactive Windows troubleshooting simulation with Hexnode remote access. Explore diagnostics and remote support for Windows devices.",
     "url": "demos/hexnode-windows-remote-troubleshooting.html",
     "tags": ["Windows", "Remote Support", "Troubleshooting", "Device Management"]
+  },
+  {
+    "title": "Hexnode macOS App Blocklist & Web Filter",
+    "description": "Interactive demonstration of app blocking and web filtering on macOS devices. Learn how to control app access and manage web content policies.",
+    "url": "demos/hexnode-macos-app-blocklist-web-filter.html",
+    "tags": ["macOS", "App Management", "Web Filtering", "Policy Control", "Security"]
   }
 ]
