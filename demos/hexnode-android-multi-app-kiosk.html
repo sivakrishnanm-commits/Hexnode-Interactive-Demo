@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexnode multi-app kiosk on Android – end-device simulation</title>
+<style>
+/* =====================================================================
+   Page chrome (NOT part of the device): stage, presenter panel, guide layer
+   Palette from Hexnode brand guidelines 2026: Blue Charcoal #020A19, Hexnode Blue #003CF5,
+   Pearl White #F8F5F0, Trout Gray #4A4F57, Aluminium #C6C7C8, functional green/yellow/red
+   ===================================================================== */
+:root{--bc:#020A19;--hb:#003CF5;--pw:#F8F5F0;--tg:#4A4F57;--ag:#C6C7C8;--gr:#409C35;--yl:#FFC541;--rd:#CC0000}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#000;color:var(--pw);font-family:"Aeonik","Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit}
+:focus{outline:none}
+:focus-visible{outline:2px solid #6f90ff;outline-offset:2px}
+.hidden{display:none!important}
+#app{display:flex;height:100vh;width:100vw;background:#000}
+#stage{flex:1;min-width:0;position:relative;display:grid;place-items:center}
+#phoneWrap{position:relative}
+#panel{width:340px;flex:none;border-left:1px solid rgba(248,245,240,.1);background:rgba(2,10,25,.72);display:flex;flex-direction:column;min-height:0}
+#panel .phead{padding:18px 20px 12px}
+#panel .pname{font-size:18px;font-weight:600;line-height:1.25}
+#panel .pname span{display:block;font-size:13px;font-weight:400;color:var(--ag);margin-top:2px}
+#panel .psub{font-size:11.5px;color:var(--ag);margin-top:8px;line-height:1.4}
+.pbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 20px 14px}
+.pb{height:38px;border-radius:10px;font-size:13.5px;font-weight:600;background:rgba(248,245,240,.1);color:var(--pw);border:1px solid rgba(248,245,240,.14)}
+.pb:hover:not(:disabled){background:rgba(248,245,240,.18)}
+.pb.pri{grid-column:1/-1;background:var(--hb);border-color:var(--hb);height:42px;font-size:14.5px}
+.pb.pri:hover:not(:disabled){background:#1a52ff}
+.pb:disabled{opacity:.55;cursor:default}
+.pb.ghost{font-weight:500;background:transparent}
+.pbody{flex:1;overflow:auto;padding:4px 20px 22px;border-top:1px solid rgba(248,245,240,.08);scrollbar-width:thin}
+.pbody h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ag);margin:14px 0 8px;font-weight:600}
+#steps{list-style:none;display:grid;gap:5px}
+#steps li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.35;color:#9aa3b5;padding:5px 8px;border-radius:8px}
+#steps li i{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #5b6578;font-style:normal;font-size:11px;display:grid;place-items:center;margin-top:1px}
+#steps li.done{color:var(--pw)}
+#steps li.done i{background:var(--gr);border-color:var(--gr);color:#fff}
+#steps li.cur{background:rgba(0,60,245,.22);color:#fff}
+#steps li.cur i{border-color:#8aa4ff}
+details{margin-top:10px;border-top:1px solid rgba(248,245,240,.08);padding-top:8px}
+summary{cursor:pointer;font-size:13px;font-weight:600;padding:4px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";float:right;color:var(--ag)}
+details[open] summary::after{content:"\2212"}
+details p,details li{font-size:12.5px;line-height:1.5;color:#d7dae2;margin:5px 0}
+details ul,details ol{padding-left:18px}
+details b{color:#fff}
+details a{color:#9db4ff;word-break:break-all}
+.tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:5px;margin-right:4px;font-weight:600}
+.tag.ok{background:rgba(64,156,53,.25);color:#9be08f}.tag.no{background:rgba(204,0,0,.25);color:#ffb0b0}
+#panel.compact{width:196px}
+#panel.compact .pbody,#panel.compact .psub{display:none}
+#panel.compact .pbtns{grid-template-columns:1fr}
+#panel.compact .pname span{display:none}
+#simLabel{position:fixed;left:14px;top:12px;z-index:90;display:flex;align-items:center;gap:4px;font:500 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.03em;color:rgba(255,255,255,.72);background:rgba(20,20,28,.62);padding:4px 5px 4px 12px;border-radius:999px}#simLabel span{margin-right:6px}#simLabel button{height:26px;padding:0 11px;border-radius:13px;color:#fff;background:rgba(255,255,255,.12);font-size:12px;font-weight:600}#simLabel button:hover{background:rgba(255,255,255,.24)}
+
+/* guide layer */
+#guide{position:fixed;inset:0;z-index:200;pointer-events:none}
+#gsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#gline{stroke:#7f9bff;stroke-width:2;stroke-dasharray:5 4;opacity:0;transition:opacity .1s}
+#gdot{fill:#7f9bff;opacity:0;transition:opacity .1s}
+#ring{position:fixed;border-radius:12px;border:2px solid #7f9bff;box-shadow:0 0 0 4px rgba(0,60,245,.35);opacity:0;transition:opacity .1s;animation:pulse 1.7s ease-in-out infinite;pointer-events:none}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(0,60,245,.5)}50%{box-shadow:0 0 0 9px rgba(0,60,245,.12)}}
+#tip{position:fixed;left:0;top:0;width:262px;background:var(--hb);color:#fff;font-size:14.5px;line-height:1.42;font-weight:500;padding:13px 34px 13px 15px;border-radius:12px;box-shadow:0 10px 28px rgba(0,20,100,.55),0 0 0 1px rgba(255,255,255,.22);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:auto}
+#tip.on,#ring.on,#gline.on,#gdot.on{opacity:1;visibility:visible}
+#tip .x{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;font-size:18px;line-height:1;display:grid;place-items:center;color:rgba(255,255,255,.88)}
+#tip .x:hover{background:rgba(255,255,255,.2)}
+#tip .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#tip .btn{background:#fff;color:var(--hb);font-weight:700;font-size:13px;padding:6px 12px;border-radius:8px}
+#tip .btn.sec{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.75)}
+#tip .btn:hover{filter:brightness(.93)}
+#tip :focus-visible,#panel :focus-visible{outline-color:#fff}
+
+/* =====================================================================
+   Simulated device: generic Android 14 phone, portrait, 390x844 screen (three-button navigation)
+   ===================================================================== */
+#phone{position:absolute;left:0;top:0;width:414px;height:868px;transform-origin:0 0;border-radius:54px;background:linear-gradient(150deg,#323847,#0b0e14 60%);padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.65),inset 0 0 0 2px #444c5e}
+#scr{position:relative;width:390px;height:844px;border-radius:42px;overflow:hidden;background:#000;color:#1b1b1f;font-family:Roboto,"Google Sans","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#scr button{color:inherit}
+#wall{position:absolute;inset:0;background:radial-gradient(120% 60% at 15% 5%,#2f63e0 0%,rgba(47,99,224,0) 60%),radial-gradient(90% 55% at 100% 42%,#10b3a4 0%,rgba(16,179,164,0) 62%),radial-gradient(110% 70% at 25% 105%,#5b2fc9 0%,rgba(91,47,201,0) 60%),#071634}
+.sc{position:absolute;inset:0;display:none}
+.sc.on{display:block;animation:fin .25s ease}
+@keyframes fin{from{opacity:0}to{opacity:1}}
+#cam{position:absolute;left:50%;top:12px;width:13px;height:13px;margin-left:-6px;border-radius:50%;background:#04060a;box-shadow:inset 0 0 0 2px #10141c;z-index:130;pointer-events:none}
+#sb{position:absolute;left:0;right:0;top:0;height:36px;padding:3px 26px 0;display:flex;align-items:center;justify-content:space-between;font-size:13.5px;font-weight:500;z-index:100;color:#fff;pointer-events:none}
+#sb[data-th=dark]{color:#1b1b1f}
+#sb .r{display:flex;gap:7px;align-items:center}
+#sb svg{width:15px;height:15px}
+#topzone{position:absolute;left:0;right:0;top:0;height:36px;z-index:110;touch-action:none}
+#nav{position:absolute;left:0;right:0;bottom:0;height:52px;z-index:120;display:flex;justify-content:space-around;align-items:center;padding:0 40px;color:#fff;transition:background .2s}
+#nav[data-th=surf]{background:#f6f7fb;color:#34384a}
+#nav.sheeted{background:#fff;color:#34384a}
+#nav button{width:70px;height:44px;display:grid;place-items:center;border-radius:22px}
+#nav button:hover:not(:disabled){background:rgba(128,128,150,.2)}
+#nav button:disabled{opacity:.32;cursor:default}
+#nav svg{width:22px;height:22px}
+#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:140}
+
+/* home screens */
+.clockw{position:absolute;left:0;right:0;top:62px;text-align:center;color:#fff}
+.clockw .t{font-size:66px;font-weight:300;letter-spacing:-.02em;line-height:1}
+.clockw .d{font-size:15px;margin-top:6px;opacity:.9}
+.grid{position:absolute;left:12px;right:12px;display:grid;justify-items:center;row-gap:24px}
+#uGrid{top:196px;grid-template-columns:repeat(4,1fr)}
+#kGrid{top:150px;left:44px;right:44px;grid-template-columns:repeat(3,1fr);row-gap:38px}
+.appic{display:flex;flex-direction:column;align-items:center;gap:8px;width:84px;color:#fff!important;font-size:12.5px;text-align:center;line-height:1.2;border-radius:16px;padding:2px 0}
+.appic:hover .ico{transform:scale(1.04)}
+.appic .ico{transition:transform .12s}
+.ico{width:60px;height:60px;border-radius:19px;display:grid;place-items:center;box-shadow:0 5px 12px rgba(0,0,0,.28);overflow:hidden}
+.ico svg{width:30px;height:30px}
+.ico img{width:100%;height:100%;display:block}
+#kGrid .ico{width:72px;height:72px;border-radius:23px}
+#kGrid .ico svg{width:36px;height:36px}
+#kGrid .appic{width:98px;font-size:13.5px;font-weight:500}
+.appic .lbl{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+#dock{position:absolute;left:16px;right:16px;bottom:64px;height:84px;border-radius:30px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:space-around;padding:0 6px}
+#dock .ico{cursor:default}
+#gzone{position:absolute;right:0;top:70px;width:26px;height:540px;z-index:30;touch-action:none}
+
+/* app screens */
+#sc-app{background:#f6f7fb;display:none;flex-direction:column}
+#sc-app.on{display:flex}
+.abar{flex:none;padding:46px 20px 16px;color:#fff;border-radius:0 0 26px 26px}
+.abar.light{background:#f6f7fb;color:#1b1b1f;border-radius:0}
+.abar h1{font-size:25px;font-weight:600;letter-spacing:-.01em}
+.abar p{font-size:13px;opacity:.85;margin-top:3px}
+.abody{flex:1;overflow:auto;padding:16px 18px 74px;scrollbar-width:none}
+.abody::-webkit-scrollbar{display:none}
+.card{background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 1px 2px rgba(20,24,40,.08),0 3px 10px rgba(20,24,40,.05)}
+.row{display:flex;align-items:center;gap:12px}
+.pill{font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px}
+.pill.ok{background:#e2f3df;color:#26661f}.pill.low{background:#fff0c9;color:#7a5200}.pill.out{background:#fde0e0;color:#a30000}
+.stp{display:flex;align-items:center;gap:2px;margin-left:auto}
+.stp button{width:30px;height:30px;border-radius:50%;background:#eef1f8;font-size:18px;color:#34384a;display:grid;place-items:center}
+.stp b{min-width:28px;text-align:center;font-size:15px}
+.inp{width:100%;height:46px;border-radius:14px;border:1.5px solid #cfd5e3;background:#fff;padding:0 14px;font-size:16px;color:#1b1b1f;outline:none}
+.inp:focus{border-color:#003CF5}
+.btnp{height:46px;border-radius:23px;padding:0 24px;background:#003CF5;color:#fff!important;font-weight:600;font-size:15px}
+.btnp:hover:not(:disabled){background:#1a52ff}
+.btnp:disabled{opacity:.5;cursor:default}
+.btnt{height:40px;padding:0 14px;border-radius:20px;color:#003CF5!important;font-weight:600;font-size:14px}
+.btnt:hover{background:rgba(0,60,245,.08)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{height:32px;padding:0 12px;border-radius:16px;background:#e9eefc;color:#2a3a7a!important;font-size:13px;font-weight:500}
+.msg{max-width:82%;padding:9px 13px;border-radius:18px;font-size:14.5px;line-height:1.35;margin:6px 0}
+.msg small{display:block;font-size:11px;opacity:.65;margin-bottom:1px}
+.msg.in{background:#fff;border-bottom-left-radius:6px;box-shadow:0 1px 2px rgba(20,24,40,.1)}
+.msg.out{background:#9A87DA;color:#fff;margin-left:auto;border-bottom-right-radius:6px}
+.vf{position:relative;height:230px;border-radius:22px;background:linear-gradient(160deg,#1c2230,#0a0d16);overflow:hidden;margin:6px 0 16px}
+.vf:before{content:"";position:absolute;inset:34px 38px;border:2px solid rgba(255,255,255,.55);border-radius:14px}
+.vf .ln{position:absolute;left:44px;right:44px;height:2px;background:#ff5a5a;box-shadow:0 0 10px #ff5a5a;top:60px;animation:scan 1.8s ease-in-out infinite alternate}
+.vf.busy .ln{animation-duration:.35s}
+@keyframes scan{from{top:56px}to{top:170px}}
+.sep{height:1px;background:#e6e9f2;margin:10px 0}
+.lrow{display:flex;align-items:center;gap:14px;padding:13px 4px;width:100%;text-align:left;border-radius:12px}
+.lrow .li{flex:none;width:38px;height:38px;border-radius:50%;background:#e6ecff;color:#003CF5;display:grid;place-items:center}
+.lrow .li svg{width:20px;height:20px}
+.lrow .tt{font-size:16px;font-weight:500;color:#1b1b1f}
+.lrow .ss{font-size:12.5px;color:#5b6070;margin-top:1px}
+.lrow[aria-disabled=true]{opacity:.45;cursor:default}
+button.lrow:hover:not([aria-disabled=true]){background:rgba(0,60,245,.05)}
+.sw{position:relative;flex:none;margin-left:auto;width:46px;height:28px;border-radius:14px;background:#aeb4c6;transition:background .15s}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.sw[aria-checked=true]{background:#003CF5}.sw[aria-checked=true]:after{left:21px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#003CF5 var(--p,100%),#d3d8e6 var(--p,100%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#003CF5;margin-top:-8px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.spinner{width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(0,60,245,.25);border-top-color:#003CF5;animation:rot .8s linear infinite;display:inline-block}
+@keyframes rot{to{transform:rotate(360deg)}}
+.hexhead{flex:none;padding:46px 22px 22px;color:#fff;background:radial-gradient(120% 120% at 85% 0%,#1d4fe0 0%,rgba(29,79,224,0) 60%),linear-gradient(160deg,#0a1a45,#020A19);border-radius:0 0 28px 28px}
+.hexhead .top{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px}
+.hexhead .top img{width:34px;height:34px;border-radius:10px}
+.hexhead .who{margin-top:22px;display:flex;gap:14px;align-items:center}
+.av{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:19px;font-weight:600}
+.hexhead .nm{font-size:21px;font-weight:600}.hexhead .em{font-size:13px;opacity:.8;margin-top:1px}.hexhead .dt{font-size:12.5px;opacity:.65;margin-top:4px}
+
+/* shade + recents + sheet + dialogs */
+#scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+#scrim.on{opacity:1;pointer-events:auto}
+#shade{position:absolute;left:0;right:0;top:0;z-index:105;background:rgba(26,30,42,.97);color:#fff;border-radius:0 0 30px 30px;padding:52px 18px 20px;transform:translateY(-105%);transition:transform .25s ease;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+#shade.on{transform:translateY(0)}
+#shade .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 14px}
+.tile{height:80px;border-radius:24px;background:#3a4050;padding:12px 14px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-size:13px;font-weight:500}
+.tile svg{width:22px;height:22px}
+.tile[aria-pressed=true]{background:#4f74ff}
+#shade input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#9db4ff var(--p,100%),#4a5164 var(--p,100%))}
+#shade input[type=range]::-webkit-slider-thumb{background:#fff}
+#recents{position:absolute;inset:0;z-index:55;background:rgba(10,14,28,.9);padding:90px 28px 80px;color:#fff}
+#recents h2{font-size:18px;margin-bottom:14px}
+.rcard{display:flex;align-items:center;gap:14px;width:100%;background:rgba(255,255,255,.12);border-radius:18px;padding:14px;margin-bottom:12px;font-size:16px;text-align:left}
+.rcard .ico{width:42px;height:42px;border-radius:13px;box-shadow:none}.rcard .ico svg{width:22px;height:22px}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:70;background:#fff;border-radius:28px 28px 0 0;padding:10px 12px 60px;transform:translateY(105%);transition:transform .26s ease;box-shadow:0 -8px 30px rgba(0,0,0,.3);max-height:78%;overflow:auto;scrollbar-width:none}
+#sheet.on{transform:translateY(0)}
+.grab{width:38px;height:4px;border-radius:2px;background:#cfd3df;margin:0 auto 8px}
+.sh-h{display:flex;align-items:center;gap:6px;padding:4px 6px 8px}
+.sh-h h2{font-size:18px;font-weight:600;color:#1b1b1f}
+.iconb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#34384a}
+.iconb:hover{background:#eef1f8}.iconb svg{width:22px;height:22px}
+.netrow{display:flex;align-items:center;gap:14px;width:100%;padding:12px 8px;border-radius:12px;text-align:left}
+.netrow:hover{background:rgba(0,60,245,.05)}
+.netrow svg{width:22px;height:22px;color:#4a4f57}
+.netrow .tt{font-size:15.5px;font-weight:500;color:#1b1b1f}.netrow .ss{font-size:12.5px;color:#5b6070}
+.netrow.cur .ss{color:#003CF5;font-weight:600}
+#fab{position:absolute;right:14px;bottom:112px;width:44px;height:44px;border-radius:50%;z-index:50;background:rgba(2,10,25,.74);border:1.5px solid rgba(255,255,255,.65);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#fab:hover{background:rgba(2,10,25,.9)}#fab svg{width:22px;height:22px}
+#wifipage{position:absolute;inset:0;z-index:65;background:#f6f7fb;display:none;flex-direction:column}
+#wifipage.on{display:flex;animation:fin .2s ease}
+#exitdlg{position:absolute;left:28px;right:28px;top:50%;z-index:90;transform:translateY(-50%);background:#fff;border-radius:28px;padding:24px 22px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+#exitdlg h2{font-size:21px;font-weight:600;color:#1b1b1f}
+#exitdlg p{font-size:14px;color:#4a4f57;margin:8px 0 14px;line-height:1.4}
+#exitdlg .err{color:#b00020;font-size:13px;margin-top:8px;min-height:18px}
+#exitdlg .acts{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.shake{animation:shk .35s}
+@keyframes shk{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){#ring{animation:none}.sc.on,#sheet,#shade,#tip,#scrim{transition:none;animation:none}.vf .ln{animation:none}.spinner{animation-duration:2.4s}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage" aria-label="Simulated Android phone">
+    <div id="phoneWrap">
+      <div id="phone">
+        <div id="scr">
+          <div id="wall"></div>
+          <div id="cam"></div>
+          <div id="sb" data-th="light"><span id="sbClock">9:41</span><span class="r" id="sbRight"></span></div>
+          <button id="topzone" type="button" aria-label="Top edge of the screen (pull down for quick settings)"></button>
+
+          <!-- Unmanaged home -->
+          <section class="sc" id="sc-home" aria-label="Home screen">
+            <div class="clockw"><div class="t" id="hClock">9:41</div><div class="d" id="hDate"></div></div>
+            <div class="grid" id="uGrid"></div>
+            <div id="dock" aria-hidden="true"></div>
+          </section>
+
+          <!-- Kiosk launcher home -->
+          <section class="sc" id="sc-khome" aria-label="Kiosk home screen">
+            <div class="grid" id="kGrid"></div>
+            <div id="gzone" aria-hidden="true"></div>
+          </section>
+
+          <!-- All app / settings screens render here -->
+          <section class="sc" id="sc-app" aria-live="off"></section>
+          <section id="wifipage" aria-label="Wi-Fi settings"></section>
+
+          <div id="recents" class="hidden"></div>
+          <div id="shade" aria-label="Quick settings"></div>
+          <div id="scrim"></div>
+          <div id="sheet" role="dialog" aria-label="Peripheral settings"></div>
+          <div id="exitdlg" class="hidden" role="dialog" aria-label="Exit kiosk lockdown"></div>
+          <button id="fab" class="hidden" type="button" aria-label="Open peripheral settings"></button>
+          <div id="nav" data-th="wall">
+            <button id="navBack" type="button" aria-label="Back"></button>
+            <button id="navHome" type="button" aria-label="Home"></button>
+            <button id="navRec" type="button" aria-label="Recent apps"></button>
+          </div>
+          <div id="dim"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<div id="simLabel"><span>Interactive simulation</span><button id="btnTip" type="button">Show tip</button><button id="btnReset" type="button">Reset</button></div>
+
+<div id="guide" aria-live="polite">
+  <svg id="gsvg" aria-hidden="true"><line id="gline" x1="0" y1="0" x2="0" y2="0"/><circle id="gdot" r="4" cx="0" cy="0"/></svg>
+  <div id="ring"></div>
+  <div id="tip" role="status">
+    <button id="tipX" class="x" type="button" aria-label="Dismiss tip">×</button>
+    <div id="tipText"></div>
+    <div id="tipRow" class="row hidden"><button id="tipBack" class="btn sec hidden" type="button">Back</button><button id="tipBtn" class="btn hidden" type="button"></button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var HEXICON="data:image/png;base64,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";
+var EXIT_PW="kiosk-2026";                 // fictional exit password
+var WIFI_TIMEOUT_MS=5000;                 // 5 s is one of the documented options (default is 10 s; options 5/30/60/100/120)
+var CLEAR_ON_LEAVE=true;                  // policy option: clear apps from background when the user leaves
+
+/* ---------- icons (own simple glyphs, 24px grid) ---------- */
+function svg(p,extra){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"'+(extra||'')+'>'+p+'</svg>'}
+var IC={
+ wifi:svg('<path d="M2.5 9a14 14 0 0 1 19 0M5.6 12.5a9.5 9.5 0 0 1 12.8 0M8.7 16a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19.3" r="1" fill="currentColor"/>'),
+ bt:svg('<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>'),
+ bright:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3L7 7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/>'),
+ torch:svg('<path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7z"/><path d="M12 13v2"/>'),
+ sync:svg('<path d="M20 11a8 8 0 0 0-14-4l-2 2M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>'),
+ exit:svg('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
+ pin:svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>'),
+ back:svg('<path d="M15 4L7 12l8 8" />'),
+ chev:svg('<path d="M9 5l7 7-7 7"/>'),
+ check:svg('<path d="M5 12.5l4.500 4.500L19 7.500"/>'),
+ refresh:svg('<path d="M20 12a8 8 0 1 1-2.600-5.900M20 4v5h-5"/>'),
+ plus:svg('<path d="M12 5v14M5 12h14"/>'),
+ gear:svg('<circle cx="12" cy="12" r="3.200"/><path d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/>'),
+ store:svg('<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/>'),
+ box:svg('<path d="M3.500 7.500L12 3l8.500 4.500v9L12 21l-8.500-4.500zM3.500 7.500L12 12l8.500-4.500M12 12v9"/>'),
+ tag:svg('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.500" cy="8.500" r="1.200" fill="currentColor"/>'),
+ barcode:svg('<path d="M4 5v14M7.500 5v14M11 5v14M15.500 5v14M19 5v14M13 5v14" stroke-width="1.700"/>'),
+ chat:svg('<path d="M4 5h16v11H9l-5 4z"/>'),
+ clock:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>'),
+ phone:svg('<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
+ msg:svg('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9.500h8M8 12.500h5"/>'),
+ globe:svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+ cam:svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>'),
+ sliders:svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+ send:svg('<path d="M4 12l16-8-6 16-3-7z"/>'),
+ recents:svg('<rect x="5" y="5" width="14" height="14" rx="3"/>'),
+ home:svg('<circle cx="12" cy="12" r="6.500"/>'),
+ nback:svg('<path d="M17 4.500v15L5 12z" fill="currentColor"/>'),
+ game:svg('<path d="M7 9h10a4 4 0 0 1 4 4v3a2 2 0 0 1-3.500 1.300L16 16H8l-1.500 1.300A2 2 0 0 1 3 16v-3a4 4 0 0 1 4-4zM8 11.500v3M6.500 13h3"/>'),
+ play:svg('<path d="M8 5l11 7-11 7z"/>'),
+ photo:svg('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.500" r="1.600"/><path d="M4 17l5-4 4 3 3-2 4 3"/>'),
+ smile:svg('<circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 9.500h.01M15 9.500h.01"/>')
+};
+IC.wifi=IC.wifi.replace(/\.5/g,'.5');
+
+/* ---------- apps ---------- */
+var WORK=[
+ {id:'inventory',name:'Inventory',ic:'box',bg:'linear-gradient(145deg,#5a9af3,#275DA9)',fg:'#fff',bar:'linear-gradient(135deg,#275DA9,#3885F1)',sub:'Northwind Retail · Store 14'},
+ {id:'price',name:'Price Check',ic:'tag',bg:'linear-gradient(145deg,#FBD56C,#E3A200)',fg:'#3a2a00',bar:'linear-gradient(135deg,#9a6a00,#d19a12)',sub:'Look up an item code'},
+ {id:'barcode',name:'Barcode Scan',ic:'barcode',bg:'linear-gradient(145deg,#7EAE81,#207326)',fg:'#fff',bar:'linear-gradient(135deg,#16511B,#468B4B)',sub:'Scan an item label'},
+ {id:'chat',name:'Staff Chat',ic:'chat',bg:'linear-gradient(145deg,#B8AAE5,#6F53CA)',fg:'#fff',bar:'linear-gradient(135deg,#5130BF,#9A87DA)',sub:'Floor team · Store 14'},
+ {id:'time',name:'Timesheet',ic:'clock',bg:'linear-gradient(145deg,#E4B2C4,#BE436E)',fg:'#fff',bar:'linear-gradient(135deg,#852F4D,#C96387)',sub:'This week'}
+];
+var PERS=[
+ {id:'chess',name:'Quick Chess',ic:'game',bg:'linear-gradient(145deg,#ADCDF9,#3885F1)',fg:'#fff',desc:'Board game'},
+ {id:'video',name:'Stream Box',ic:'play',bg:'linear-gradient(145deg,#FCE198,#E3A200)',fg:'#3a2a00',desc:'Watch shows'},
+ {id:'photo',name:'Photo Collage',ic:'photo',bg:'linear-gradient(145deg,#A4C6A6,#468B4B)',fg:'#fff',desc:'Edit pictures'},
+ {id:'pals',name:'Pixel Pals',ic:'smile',bg:'linear-gradient(145deg,#D6C6B0,#9A743F)',fg:'#fff',desc:'Social feed'}
+];
+var INV=[['NW-1042','Cordless Drill 18V',14],['NW-2210','Work Gloves, L',3],['NW-3307','LED Torch',27],['NW-4120','Duct Tape',0],['NW-5088','Safety Goggles',9]];
+var PRICES={'NW-1042':['Cordless Drill 18V','$89.00'],'NW-2210':['Work Gloves, L','$12.50'],'NW-3307':['LED Torch','$9.99'],'NW-4120':['Duct Tape','$4.25']};
+var SCANS=['NW-3307','NW-1042','NW-2210'];
+
+function wa(id){return WORK.filter(function(a){return a.id===id})[0]}
+function pa(id){return PERS.filter(function(a){return a.id===id})[0]}
+function ico(a,cls){return '<span class="ico" style="background:'+a.bg+';color:'+a.fg+'">'+IC[a.ic]+'</span>'}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* ---------- state ---------- */
+var S,epoch=0,timers=[],wifiTimer=null,guideDismissed=false;
+function freshApps(){
+  var q={};INV.forEach(function(r){q[r[0]]=r[2]});
+  return {price:{text:'',res:null},inv:{q:q},chat:{sent:[]},time:{inAt:null,saved:false},barcode:{res:null,scanning:false,n:0}};
+}
+function fresh(){return{
+  mode:'unmanaged',            // unmanaged | kiosk | exited
+  phase:'idle',                // idle | applying | activation | activating
+  screen:'home',               // home | settings | set_wifi | set_bt | set_disp | play | hexnode | pers:<id> | khome | app:<id>
+  sheet:null,                  // null | main | wifi | loc
+  wifiPage:false,exitDlg:false,exitErr:false,shade:false,recents:false,
+  wifi:true,net:'Northwind-Staff',connecting:null,bt:true,torch:false,bright:1,
+  nets:['Northwind-Staff','Northwind-Guest','Backroom-AP','Loading-Dock-5G'],scanning:false,addOpen:false,
+  install:{},recent:[],sync:'idle',syncedAt:'9:40 AM',loc:{done:false,note:''},
+  apps:freshApps(),
+  flags:{applied:false,activated:false,opened:false,left:false,reopened:false,shade:false,panel:false,wifiPage:false,wifiDone:false,exited:false},
+  taps:[],armed:false
+};}
+function later(fn,ms){var e=epoch;var id=setTimeout(function(){if(e===epoch)fn()},ms);timers.push(id);return id}
+function clearAll(){epoch++;timers.forEach(clearTimeout);timers=[];wifiTimer=null}
+
+/* ---------- helpers ---------- */
+var inKiosk=function(){return S.mode==='kiosk'};
+var isApp=function(){return /^app:/.test(S.screen)};
+function nowStr(){var d=new Date();return d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+function dateStr(){return new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}
+
+/* ---------- navigation / actions ---------- */
+function leaveApp(){
+  if(!isApp())return;
+  var id=S.screen.slice(4);
+  S.flags.left=true;
+  if(CLEAR_ON_LEAVE){var f=freshApps();S.apps[id==='inventory'?'inv':id]=f[id==='inventory'?'inv':id]}
+  S.screen='khome';
+}
+function openApp(id){
+  if(inKiosk()){
+    if(S.flags.left)S.flags.reopened=true;
+    S.flags.opened=true;
+    S.screen='app:'+id;
+  }else{
+    S.screen='app:'+id;
+    S.recent=S.recent.filter(function(r){return r!==id});S.recent.unshift(id);S.recent=S.recent.slice(0,3);
+  }
+}
+function closeOverlays(){S.sheet=null;S.shade=false;S.recents=false;S.addOpen=false}
+function goHome(){
+  if(S.exitDlg){S.exitDlg=false;S.exitErr=false}
+  if(S.wifiPage)closeWifiPage(false);
+  closeOverlays();
+  if(inKiosk()){leaveApp();S.screen='khome'}
+  else if(S.phase==='idle'||S.mode==='exited'){S.screen='home'}
+}
+function goBack(){
+  if(S.exitDlg){S.exitDlg=false;S.exitErr=false;return}
+  if(S.wifiPage){closeWifiPage(false);return}
+  if(S.sheet==='wifi'||S.sheet==='loc'){S.sheet='main';return}
+  if(S.sheet==='main'){S.sheet=null;return}
+  if(S.shade){S.shade=false;return}
+  if(S.recents){S.recents=false;return}
+  if(inKiosk()){if(isApp())leaveApp();return}
+  if(S.phase!=='idle')return;
+  if(/^set_/.test(S.screen)){S.screen='settings';return}
+  if(S.screen!=='home'){S.screen='home'}
+}
+function openSheet(){
+  if(!inKiosk()||S.exitDlg||S.wifiPage)return;
+  S.sheet='main';S.flags.panel=true;
+}
+function openWifiPage(){
+  S.sheet=null;S.wifiPage=true;S.flags.wifiPage=true;
+  if(wifiTimer)clearTimeout(wifiTimer);
+  wifiTimer=later(function(){closeWifiPage(true);render()},WIFI_TIMEOUT_MS);
+}
+function closeWifiPage(auto){
+  if(wifiTimer){clearTimeout(wifiTimer);wifiTimer=null}
+  S.wifiPage=false;S.addOpen=false;S.flags.wifiDone=true;
+}
+function connectNet(i){
+  var n=S.nets[i];if(!n||!S.wifi||S.connecting||n===S.net)return;
+  S.connecting=n;render();
+  later(function(){S.net=n;S.connecting=null;render()},800);
+}
+function setWifi(on){S.wifi=on;S.connecting=null;if(!on)S.net=null;else if(!S.net){S.net=S.nets[0]}}
+function scan(){
+  if(S.scanning)return;S.scanning=true;render();
+  later(function(){S.scanning=false;if(S.nets.indexOf('Cafe-Guest-2')<0)S.nets.push('Cafe-Guest-2');render()},1000);
+}
+function doSync(){
+  if(S.sync==='busy')return;S.sync='busy';render();
+  later(function(){S.sync='idle';S.syncedAt=nowStr();render()},1300);
+}
+function doInstall(id){
+  if(S.install[id])return;S.install[id]='busy';render();
+  later(function(){S.install[id]='done';render()},1400);
+}
+function tryExit(pw){
+  if(pw===EXIT_PW){S.exitDlg=false;S.exitErr=false;closeOverlays();S.mode='exited';S.phase='idle';S.screen='home';S.flags.exited=true}
+  else{S.exitErr=true}
+}
+function applyPolicy(){
+  if(S.mode!=='unmanaged'||S.phase!=='idle')return;
+  S.phase='applying';S.flags.applied=true;closeOverlays();render();
+  later(function(){S.phase='activation';S.screen='hexnode';render()},700);
+}
+function unapply(){
+  clearAll();S.phase='idle';S.flags.applied=false;S.screen='home';render();
+}
+function activate(){
+  if(S.phase!=='activation')return;
+  S.phase='activating';render();
+  later(function(){S.mode='kiosk';S.phase='idle';S.screen='khome';S.flags.activated=true;render()},800);
+}
+
+/* ---------- renderers: app screens ---------- */
+function bar(a,title,sub){return '<div class="abar" style="background:'+a.bar+'"><h1>'+esc(title)+'</h1><p>'+esc(sub)+'</p></div>'}
+function lightBar(title,sub){return '<div class="abar light"><h1>'+esc(title)+'</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div>'}
+function sw(on,act,label,arg){return '<button class="sw" role="switch" aria-checked="'+on+'" aria-label="'+esc(label)+'" data-act="'+act+'"'+(arg!==undefined?' data-arg="'+arg+'"':'')+' type="button"></button>'}
+
+function invHTML(){
+  var a=wa('inventory'),q=S.apps.inv.q,attn=0,rows='';
+  INV.forEach(function(r){var n=q[r[0]];var st=n===0?'out':(n<5?'low':'ok');if(st!=='ok')attn++;
+    rows+='<div class="card row" style="margin-bottom:10px"><div><div style="font-weight:600;font-size:15.5px">'+esc(r[1])+'</div><div style="font-size:12px;color:#6a7080;margin:2px 0 5px">'+r[0]+'</div><span class="pill '+st+'">'+(st==='out'?'Out of stock':st==='low'?'Low stock':'In stock')+'</span></div>'+
+    '<div class="stp"><button type="button" data-act="inv" data-arg="'+r[0]+':-1" aria-label="Decrease '+esc(r[1])+'">−</button><b>'+n+'</b><button type="button" data-act="inv" data-arg="'+r[0]+':1" aria-label="Increase '+esc(r[1])+'">+</button></div></div>'});
+  return bar(a,'Inventory',a.sub)+'<div class="abody"><div style="font-size:13px;color:#5b6070;margin:2px 4px 12px">5 items · '+attn+' need attention · Counts as of 9:12 AM</div>'+rows+'</div>';
+}
+function priceHTML(){
+  var a=wa('price'),p=S.apps.price,res='';
+  if(p.res){res=p.res.ok?'<div class="card" style="margin-top:16px"><div style="font-size:12px;color:#6a7080">'+esc(p.res.code)+'</div><div style="font-size:18px;font-weight:600;margin:3px 0">'+esc(p.res.name)+'</div><div style="font-size:30px;font-weight:700;color:#003CF5">'+esc(p.res.price)+'</div></div>':'<div class="card" style="margin-top:16px"><div style="font-size:15px;font-weight:600">No match for “'+esc(p.res.code)+'”</div><div style="font-size:13px;color:#6a7080;margin-top:4px">Check the code and try again.</div></div>'}
+  var chips=Object.keys(PRICES).map(function(k){return '<button type="button" class="chip" data-act="pchip" data-arg="'+k+'">'+k+'</button>'}).join('');
+  return bar(a,'Price Check',a.sub)+'<div class="abody"><label for="priceIn" style="font-size:13px;color:#5b6070;margin:0 4px 6px;display:block">Item code</label><input id="priceIn" class="inp" type="text" placeholder="e.g. NW-1042" value="'+esc(p.text)+'" autocomplete="off" aria-label="Item code"><div class="chips" aria-label="Sample codes">'+chips+'</div><button type="button" class="btnp" data-act="pcheck">Check price</button>'+res+'</div>';
+}
+function barcodeHTML(){
+  var a=wa('barcode'),b=S.apps.barcode,res='';
+  if(b.res){var c=PRICES[b.res];res='<div class="card"><div style="font-size:12px;color:#6a7080">Scanned · '+b.res+'</div><div style="font-size:18px;font-weight:600;margin:3px 0">'+esc(c[0])+'</div><div style="font-size:24px;font-weight:700;color:#207326">'+esc(c[1])+'</div></div>'}
+  else res='<div class="card" style="color:#6a7080;font-size:14px">Point the camera at a label and tap Scan item.</div>';
+  return bar(a,'Barcode Scan',a.sub)+'<div class="abody"><div class="vf'+(b.scanning?' busy':'')+'"><div class="ln"></div></div><div style="display:flex;justify-content:center;margin-bottom:16px"><button type="button" class="btnp" data-act="scan"'+(b.scanning?' disabled':'')+'>'+(b.scanning?'Scanning…':'Scan item')+'</button></div>'+res+'</div>';
+}
+function chatHTML(){
+  var a=wa('chat'),m=S.apps.chat.sent.map(function(t){return '<div class="msg out"><small>You</small>'+esc(t)+'</div>'}).join('');
+  return bar(a,'Staff Chat',a.sub)+'<div class="abody" id="chatBody" style="padding-bottom:12px"><div class="msg in"><small>Priya</small>Truck 2 unloads at 10:30. Can someone cover the dock?</div><div class="msg in"><small>Marcus</small>Aisle 4 restock is done.</div><div class="msg in"><small>Priya</small>Thanks, team.</div>'+m+'</div>'+
+   '<form id="chatForm" class="row" style="flex:none;padding:8px 14px 62px;gap:8px;background:#f6f7fb"><input id="chatIn" class="inp" type="text" placeholder="Message the floor team" autocomplete="off" aria-label="Message" style="height:44px"><button type="submit" class="btnp" style="padding:0 16px;height:44px;display:grid;place-items:center" aria-label="Send">'+IC.send.replace('<svg','<svg style="width:20px;height:20px"')+'</button></form>';
+}
+function timeHTML(){
+  var a=wa('time'),t=S.apps.time,days=[['Mon','7.5 h'],['Tue','8.0 h'],['Wed','7.0 h'],['Thu','—'],['Fri','—']];
+  var status=t.inAt?'Clocked in at '+t.inAt:(t.saved?'Shift saved':'Not clocked in');
+  var rows=days.map(function(d){return '<div class="row" style="padding:9px 2px;border-bottom:1px solid #eceef5"><span style="font-size:15px">'+d[0]+'</span><span style="margin-left:auto;font-weight:600">'+d[1]+'</span></div>'}).join('');
+  return bar(a,'Timesheet',a.sub)+'<div class="abody"><div class="card" style="text-align:center;padding:22px 16px"><div style="font-size:13px;color:#6a7080">Today</div><div style="font-size:23px;font-weight:600;margin:6px 0 16px">'+status+'</div><button type="button" class="btnp" data-act="clock" style="background:'+(t.inAt?'#BE436E':'#003CF5')+'">'+(t.inAt?'Clock out':'Clock in')+'</button></div><div class="card" style="margin-top:14px;padding:8px 16px">'+rows+'</div></div>';
+}
+function settingsHTML(){
+  function r(ic,t,s,act){return act?'<button type="button" class="lrow" data-act="'+act[0]+'" data-arg="'+act[1]+'"><span class="li">'+IC[ic]+'</span><span><div class="tt">'+t+'</div><div class="ss">'+s+'</div></span></button>':'<div class="lrow" aria-disabled="true"><span class="li" style="background:#eceef5;color:#6a7080">'+IC[ic]+'</span><span><div class="tt">'+t+'</div><div class="ss">'+s+'</div></span></div>'}
+  return lightBar('Settings')+'<div class="abody" style="padding-top:4px">'+
+   r('wifi','Network &amp; internet',S.wifi?(S.net?esc(S.net):'Not connected'):'Wi-Fi off',['go','set_wifi'])+
+   r('bt','Connected devices',S.bt?'Bluetooth on':'Bluetooth off',['go','set_bt'])+
+   r('bright','Display','Brightness',['go','set_disp'])+
+   '<div class="sep"></div>'+r('sliders','Apps','Default apps, permissions')+r('clock','Battery','Usage and saver')+r('box','Storage','Used space')+r('gear','Security &amp; privacy','Screen lock, find device')+'</div>';
+}
+function wifiPageBody(){
+  var list='';
+  if(S.wifi){
+    list+='<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6a7080;margin:16px 4px 4px;display:flex;align-items:center">Available networks<button type="button" class="iconb" style="margin-left:auto" data-act="scan" aria-label="Scan for networks">'+(S.scanning?'<span class="spinner"></span>':IC.refresh)+'</button></div>';
+    S.nets.forEach(function(n,i){var cur=n===S.net,busy=n===S.connecting;
+      list+='<button type="button" class="netrow'+(cur?' cur':'')+'" data-act="net" data-arg="'+i+'">'+IC.wifi+'<span><div class="tt">'+esc(n)+'</div><div class="ss">'+(busy?'Connecting…':cur?'Connected':'Saved')+'</div></span></button>'});
+    list+=S.addOpen?'<div class="card" style="margin-top:10px"><label for="ssidIn" style="font-size:13px;color:#5b6070">Network name (SSID)</label><input id="ssidIn" class="inp" type="text" placeholder="Network name" style="margin:6px 0 10px" aria-label="Network name"><div style="display:flex;justify-content:flex-end;gap:6px"><button type="button" class="btnt" data-act="addcancel">Cancel</button><button type="button" class="btnp" style="height:40px" data-act="addsave">Save</button></div></div>':
+      '<button type="button" class="netrow" data-act="addopen">'+IC.plus+'<span><div class="tt">Add network</div></span></button>';
+  }else list+='<div style="text-align:center;color:#6a7080;font-size:14px;margin-top:40px">Turn on Wi-Fi to see available networks.</div>';
+  return '<div class="card row"><span class="tt" style="font-size:16px;font-weight:500">Use Wi-Fi</span>'+sw(S.wifi,'wifi','Wi-Fi')+'</div>'+list;
+}
+function btHTML(){
+  return lightBar('Bluetooth')+'<div class="abody" style="padding-top:4px"><div class="card row"><span style="font-size:16px;font-weight:500">Use Bluetooth</span>'+sw(S.bt,'bt','Bluetooth')+'</div>'+
+   (S.bt?'<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6a7080;margin:16px 4px 4px">Paired devices</div><div class="netrow" style="cursor:default">'+IC.bt+'<span><div class="tt">Warehouse Scanner W2</div><div class="ss">Connected</div></span></div><div class="netrow" style="cursor:default">'+IC.bt+'<span><div class="tt">Label Printer LP-4</div><div class="ss">Saved</div></span></div>':'<div style="text-align:center;color:#6a7080;font-size:14px;margin-top:40px">Bluetooth is off.</div>')+'</div>';
+}
+function dispHTML(){
+  return lightBar('Display')+'<div class="abody" style="padding-top:4px"><div class="card"><div class="row" style="margin-bottom:6px"><span class="li" style="width:38px;height:38px;border-radius:50%;background:#e6ecff;color:#003CF5;display:grid;place-items:center">'+IC.bright.replace('<svg','<svg style="width:20px;height:20px"')+'</span><span style="font-size:16px;font-weight:500">Brightness level</span></div><input type="range" min="20" max="100" value="'+Math.round(S.bright*100)+'" data-range="bright" aria-label="Brightness level" style="--p:'+Math.round((S.bright*100-20)/0.8)+'%"></div></div>';
+}
+function playHTML(){
+  var rows=PERS.map(function(p){var st=S.install[p.id];
+    var btn=st==='done'?'<span class="pill ok" style="padding:7px 14px;font-size:12.5px">Installed</span>':st==='busy'?'<span class="spinner"></span>':'<button type="button" class="btnp" style="height:36px;padding:0 16px;font-size:13.5px" data-act="install" data-arg="'+p.id+'">Install</button>';
+    return '<div class="row" style="padding:12px 4px">'+ico(p)+'<span><div style="font-size:16px;font-weight:500">'+p.name+'</div><div style="font-size:12.5px;color:#6a7080">'+p.desc+'</div></span><span style="margin-left:auto">'+btn+'</span></div>'}).join('');
+  return lightBar('Play Store','Suggested for you')+'<div class="abody" style="padding-top:2px"><div class="card" style="padding:4px 12px">'+rows+'</div></div>';
+}
+function persHTML(id){
+  var a=pa(id);
+  return '<div class="abar" style="background:'+a.bg+';color:'+a.fg+'"><h1>'+a.name+'</h1><p>Personal app</p></div><div class="abody" style="text-align:center;padding-top:60px"><div style="display:inline-block;transform:scale(1.5);margin-bottom:34px">'+ico(a)+'</div><div style="font-size:19px;font-weight:600">Welcome to '+a.name+'</div><div style="font-size:14px;color:#5b6070;margin-top:6px;line-height:1.4">Installed from the Play Store.<br>Not part of the work apps.</div></div>';
+}
+function hexnodeHTML(){
+  var act=S.phase==='activating'?'<span class="spinner" style="border-color:rgba(7,179,162,.25);border-top-color:#07B3A2"></span>':'<button id="btnActivate" type="button" data-act="activate" style="color:#6b6f6b;font-size:14.5px;font-weight:500;letter-spacing:.04em;display:flex;align-items:center;gap:4px;height:40px;padding:0 6px;border-radius:8px">ACTIVATE '+IC.chev.replace('<svg','<svg style="width:16px;height:16px"')+'</button>';
+  var ic=function(p){return '<span style="width:24px;height:24px;display:grid;place-items:center" aria-hidden="true">'+svg(p,' style="width:22px;height:22px"')+'</span>'};
+  return '<div class="hexhead" style="background:#07B3A2;border-radius:0;padding:44px 20px 26px;text-align:center">'+
+   '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'+ic('<path d="M4 6.5h16M4 12h16M4 17.5h16"/>')+'<span style="display:flex;gap:18px">'+ic('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')+ic('<path d="M20 11a8 8 0 0 0-14-4l-2 2M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>')+'</span></div>'+
+   '<div style="display:grid;place-items:center;margin:8px 0 14px">'+svg('<path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6z" fill="currentColor" stroke="none"/><path d="M8.300 12l2.700 2.700 4.700-5" stroke="#07B3A2" stroke-width="2"/>',' style="width:34px;height:34px"')+'</div>'+
+   '<div style="font-size:21px;font-weight:500">Alex Morgan</div><div style="font-size:13px;opacity:.92;margin-top:6px">alex.morgan@northwind.example</div><div style="font-size:12.5px;opacity:.92;margin-top:6px">'+new Date().toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})+' '+nowStr()+'</div></div>'+
+   '<div class="abody" style="background:#fff;padding:18px 20px"><div style="color:#07B3A2;font-size:15.5px;margin-bottom:10px">Kiosk Mode</div><div style="font-size:14px;color:#8a8e8a;line-height:1.45">Your administrator has requested you to enable kiosk mode on your device. Tap Activate to set up and enable Kiosk mode.</div><div style="display:flex;justify-content:flex-end;margin-top:8px;min-height:40px;align-items:center">'+act+'</div></div>';
+}
+function appHTML(){
+  var s=S.screen;
+  if(s==='app:inventory')return invHTML();
+  if(s==='app:price')return priceHTML();
+  if(s==='app:barcode')return barcodeHTML();
+  if(s==='app:chat')return chatHTML();
+  if(s==='app:time')return timeHTML();
+  if(s==='settings')return settingsHTML();
+  if(s==='set_wifi')return lightBar('Wi-Fi')+'<div class="abody" style="padding-top:4px">'+wifiPageBody()+'</div>';
+  if(s==='set_bt')return btHTML();
+  if(s==='set_disp')return dispHTML();
+  if(s==='play')return playHTML();
+  if(/^pers:/.test(s))return persHTML(s.slice(5));
+  if(s==='hexnode')return hexnodeHTML();
+  return '';
+}
+
+/* ---------- peripheral panel (bottom sheet) ---------- */
+function sheetHTML(){
+  if(S.sheet==='wifi'){
+    var l=S.wifi?S.nets.slice(0,3).map(function(n,i){var cur=n===S.net,busy=n===S.connecting;return '<button type="button" class="netrow'+(cur?' cur':'')+'" data-act="net" data-arg="'+i+'">'+IC.wifi+'<span><div class="tt">'+esc(n)+'</div><div class="ss">'+(busy?'Connecting…':cur?'Connected':'Saved')+'</div></span></button>'}).join('')+'<button id="wifiSeeMore" type="button" class="netrow" data-act="seemore" style="color:#003CF5"><span style="width:22px"></span><span class="tt" style="color:#003CF5">See More</span></button>':'<div style="text-align:center;color:#6a7080;font-size:14px;padding:26px 0">Wi-Fi is off.</div><button id="wifiSeeMore" type="button" class="netrow" data-act="seemore"><span style="width:22px"></span><span class="tt" style="color:#003CF5">See More</span></button>';
+    return '<div class="grab"></div><div class="sh-h"><button type="button" class="iconb" data-act="sheetback" aria-label="Back">'+IC.back+'</button><h2>Wifi Settings</h2>'+sw(S.wifi,'wifi','Wi-Fi')+'</div>'+l;
+  }
+  if(S.sheet==='loc'){
+    return '<div class="grab"></div><div class="sh-h"><button type="button" class="iconb" data-act="sheetback" aria-label="Back">'+IC.back+'</button><h2>Location Check-in</h2></div><div style="padding:6px 10px 10px"><div style="font-size:14px;color:#4a4f57;margin-bottom:10px;line-height:1.4">Share where you are with a short note.</div><input id="locNote" class="inp" type="text" placeholder="Add a note" value="'+esc(S.loc.note)+'" autocomplete="off" aria-label="Note"><div style="display:flex;align-items:center;gap:12px;margin-top:12px"><button type="button" class="btnp" data-act="checkin"'+(S.loc.done?' disabled':'')+'>'+(S.loc.done?'Checked in':'Check in')+'</button>'+(S.loc.done?'<span style="font-size:13px;color:#26661f;font-weight:600">Sent to your administrator</span>':'')+'</div></div>';
+  }
+  function row(id,ic,t,s,act,right,amber){return '<'+(act?'button type="button"':'div')+' id="'+id+'" class="lrow"'+(act?' data-act="'+act+'"':'')+'><span class="li"'+(amber?' style="background:#fff0c9;color:#9a6a00"':'')+'>'+IC[ic]+'</span><span><div class="tt">'+t+'</div><div class="ss">'+s+'</div></span>'+(right||'')+'</'+(act?'button':'div')+'>'}
+  var pct=Math.round((S.bright*100-20)/0.8);
+  return '<div class="grab"></div>'+
+   row('rowWifi','wifi','Wifi Settings',S.wifi?(S.net?esc(S.net):'Not connected'):'Off','sheetwifi',IC.chev.replace('<svg','<svg style="width:18px;height:18px;margin-left:auto;color:#8a90a3"'))+
+   row('rowLoc','pin','Location Check-in','Share your location with a note','sheetloc')+
+   '<div id="rowBright" class="lrow" style="cursor:default"><span class="li">'+IC.bright+'</span><span style="flex:1;min-width:0"><div class="tt">Brightness</div><input type="range" min="20" max="100" value="'+Math.round(S.bright*100)+'" data-range="bright" aria-label="Brightness" style="--p:'+pct+'%"></span></div>'+
+   '<button id="rowTorch" type="button" class="lrow" data-act="torch"><span class="li"'+(S.torch?' style="background:#fff0c9;color:#9a6a00"':'')+'>'+IC.torch+'</span><span><div class="tt">Flashlight</div><div class="ss">'+(S.torch?'On':'Off')+'</div></span>'+'<span class="sw" aria-checked="'+S.torch+'"></span>'+'</button>'+
+   row('rowSync','sync','Sync Device',S.sync==='busy'?'Syncing…':'Last synced '+S.syncedAt,'sync',S.sync==='busy'?'<span class="spinner" style="margin-left:auto"></span>':'')+
+   row('rowExit','exit','Exit Kiosk Lockdown','Password required','exitopen');
+}
+function exitHTML(){
+  return '<h2>Exit Kiosk Lockdown</h2><p>Enter the kiosk exit password to leave kiosk mode.</p><input id="exitPw" class="inp" type="password" placeholder="Password" autocomplete="off" aria-label="Kiosk exit password"><div class="err" role="alert">'+(S.exitErr?'Incorrect password. Try again.':'')+'</div><div class="acts"><button type="button" class="btnt" data-act="exitcancel">Cancel</button><button type="button" class="btnt" data-act="exitgo">Exit</button></div>';
+}
+function shadeHTML(){
+  var pct=Math.round((S.bright*100-20)/0.8);
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:30px;font-weight:300">'+nowStr()+'</span><span style="font-size:13px;opacity:.8">'+dateStr()+'</span></div><div class="tiles">'+
+   '<button type="button" class="tile" data-act="wifi" aria-pressed="'+S.wifi+'">'+IC.wifi+'<span>Wi-Fi<br><small style="opacity:.8">'+(S.wifi&&S.net?esc(S.net):'Off')+'</small></span></button>'+
+   '<button type="button" class="tile" data-act="bt" aria-pressed="'+S.bt+'">'+IC.bt+'<span>Bluetooth<br><small style="opacity:.8">'+(S.bt?'On':'Off')+'</small></span></button>'+
+   '<button type="button" class="tile" data-act="torch" aria-pressed="'+S.torch+'">'+IC.torch+'<span>Flashlight<br><small style="opacity:.8">'+(S.torch?'On':'Off')+'</small></span></button></div>'+
+   '<input type="range" min="20" max="100" value="'+Math.round(S.bright*100)+'" data-range="bright" aria-label="Brightness" style="--p:'+pct+'%">';
+}
+function recentsHTML(){
+  var c=S.recent.length?S.recent.map(function(id){var a=wa(id)||pa(id);return '<button type="button" class="rcard" data-act="open" data-arg="'+id+'">'+ico(a)+'<span>'+a.name+'</span></button>'}).join(''):'<div style="opacity:.75;font-size:15px;margin-top:20px">No recent items</div>';
+  return '<h2>Recent apps</h2>'+c+(S.recent.length?'<button type="button" class="btnt" style="color:#9db4ff!important" data-act="clearrec">Clear all</button>':'');
+}
+
+/* ---------- home grids ---------- */
+function renderHomes(){
+  var h=WORK.map(function(a){return '<button type="button" class="appic" id="uic-'+a.id+'" data-act="open" data-arg="'+a.id+'">'+ico(a)+'<span class="lbl">'+a.name+'</span></button>'}).join('');
+  h+='<button type="button" class="appic" id="ic-hexnode" data-act="go" data-arg="hexnode_idle"><span class="ico" style="background:none;box-shadow:none"><img src="'+HEXICON+'" alt=""></span><span class="lbl">Hexnode</span></button>';
+  h+='<button type="button" class="appic" id="ic-settings" data-act="go" data-arg="settings"><span class="ico" style="background:linear-gradient(145deg,#6b7280,#374151);color:#fff">'+IC.gear+'</span><span class="lbl">Settings</span></button>';
+  h+='<button type="button" class="appic" id="ic-play" data-act="go" data-arg="play"><span class="ico" style="background:#F8F5F0;color:#003CF5">'+IC.store+'</span><span class="lbl">Play Store</span></button>';
+  PERS.forEach(function(p){if(S.install[p.id]==='done')h+='<button type="button" class="appic" id="uic-'+p.id+'" data-act="open" data-arg="pers:'+p.id+'">'+ico(p)+'<span class="lbl">'+p.name+'</span></button>'});
+  $('uGrid').innerHTML=h;
+  $('kGrid').innerHTML=WORK.map(function(a){return '<button type="button" class="appic" id="ic-'+a.id+'" data-act="open" data-arg="'+a.id+'">'+ico(a)+'<span class="lbl">'+a.name+'</span></button>'}).join('');
+  $('dock').innerHTML=[['phone','#409C35'],['msg','#3885F1'],['globe','#4A4F57'],['cam','#4A4F57']].map(function(d){return '<span class="ico" style="background:'+d[1]+';color:#fff">'+IC[d[0]]+'</span>'}).join('');
+}
+
+/* ---------- main render ---------- */
+var lastKey='';
+function sbIcons(){
+  return (S.torch?'<span style="color:#FFC541">'+IC.torch+'</span>':'')+(S.wifi?IC.wifi:'')+(S.bt?IC.bt:'')+svg('<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3"/><rect x="5" y="10" width="10" height="5" fill="currentColor" stroke="none"/>');
+}
+function render(){
+  var k=inKiosk(),scr=S.screen,home=(scr==='home'),kh=(scr==='khome'),app=!home&&!kh;
+  $('sc-home').classList.toggle('on',home&&!k);
+  $('sc-khome').classList.toggle('on',kh&&k);
+  var sa=$('sc-app'),surf=app,ak=scr+'|'+S.phase+'|'+JSON.stringify([S.apps,S.wifi,S.net,S.connecting,S.bt,S.bright,S.install,S.nets,S.scanning,S.addOpen,S.torch]);
+  sa.classList.toggle('on',app);
+  if(app){if(ak!==lastKey||true){var pw=null;sa.innerHTML=appHTML();} lastKey=ak}
+  // status bar: hidden in kiosk (documented default)
+  var sbv=!k;$('sb').classList.toggle('hidden',!sbv);
+  $('sb').setAttribute('data-th',(scr==='settings'||/^set_/.test(scr)||scr==='play')?'dark':'light');
+  $('sbRight').innerHTML=sbIcons();
+  $('sbClock').textContent=nowStr();$('hClock').textContent=nowStr().replace(/\s?[AP]M/i,'');$('hDate').textContent=dateStr();
+  $('wall').style.display=(home||kh)?'block':'block';
+  // nav bar
+  var nav=$('nav');nav.setAttribute('data-th',surf?'surf':'wall');nav.classList.toggle('sheeted',!!S.sheet);
+  $('navRec').disabled=k||S.phase!=='idle'&&S.phase!=='';
+  $('navBack').disabled=false;
+  // overlays
+  $('shade').innerHTML=shadeHTML();$('shade').classList.toggle('on',S.shade&&!k);
+  var rc=$('recents');rc.classList.toggle('hidden',!(S.recents&&!k));if(S.recents&&!k)rc.innerHTML=recentsHTML();
+  $('sheet').innerHTML=sheetHTML();$('sheet').classList.toggle('on',!!S.sheet&&k);
+  $('scrim').classList.toggle('on',(!!S.sheet&&k)||(S.shade&&!k)||S.exitDlg);
+  var ed=$('exitdlg');ed.classList.toggle('hidden',!S.exitDlg);if(S.exitDlg){var keep=S.exitPwVal;ed.innerHTML=exitHTML();$('exitPw').value=keep||''}
+  var wp=$('wifipage');wp.classList.toggle('on',S.wifiPage&&k);
+  if(S.wifiPage&&k){wp.innerHTML='<div class="abar light" style="padding-top:44px;display:flex;align-items:center;gap:6px"><button type="button" class="iconb" data-act="wpclose" aria-label="Back">'+IC.back+'</button><h1 id="wifiPageTitle">Wi-Fi</h1></div><div class="abody" style="padding-top:4px">'+wifiPageBody()+'</div>'}
+  $('fab').classList.toggle('hidden',!(k&&isApp()&&!S.sheet&&!S.wifiPage&&!S.exitDlg));
+  $('dim').style.opacity=((1-S.bright)*0.75).toFixed(3);
+  scheduleGuide();
+}
+
+/* ---------- guided tips (demo layer, outside the device) ---------- */
+function tipFor(){
+  var f=S.flags;
+  if(S.mode==='exited')return {t:'#ic-settings',x:'That is the end of this demo. After the password, the device is back to normal and the hidden apps return.',btn:['Try again','reset']};
+  if(S.mode==='unmanaged'){
+    if(S.phase==='applying')return null;
+    if(S.phase==='activation')return {t:'#btnActivate',x:'A prompt asks the user to activate kiosk mode. Select ACTIVATE.',back:'unapply'};
+    if(S.phase==='activating')return null;
+    if(S.screen==='home'&&!S.shade&&!S.recents)return {t:'#ic-settings',x:'Today the user can open Settings, install apps from the Play Store and pull down the shade. Try them, then apply the policy.',btn:['Apply kiosk policy','apply']};
+    if(S.screen!=='home'&&!S.shade&&!S.recents)return {t:'#navHome',x:'Everything is open. Tap Home when you are done looking.'};
+    return null;
+  }
+  if(S.exitDlg)return {t:'#exitdlg .acts',x:'The exit password is already filled in for this demo. Tap Exit.'};
+  if(S.wifiPage)return {t:'#wifiPageTitle',x:'This page closes by itself after 5 seconds. The timeout is a policy setting.'};
+  if(S.sheet==='wifi')return {t:'#wifiSeeMore',x:'See More opens the Wi-Fi settings page.'};
+  if(S.sheet==='main')return f.wifiDone?{t:'#rowExit',x:'Select Exit Kiosk Lockdown.'}:{t:'#rowWifi',x:'Staff get only these controls. Try Brightness or Flashlight, then open Wifi Settings.'};
+  if(S.sheet==='loc')return null;
+  if(S.screen==='khome'){
+    if(!f.opened)return {t:'#ic-price',x:'Only five approved apps remain. Open Price Check.'};
+    return {t:'#ic-price',x:'Open an app, then use the floating icon. Or triple-tap the right edge and swipe down.'};
+  }
+  if(isApp()){
+    if(!f.shade)return {t:'#topzone',x:'Drag down from the top edge. Nothing happens.',btn:['Next','shade']};
+    return {t:'#fab',x:f.wifiDone?'Open the panel again and select Exit Kiosk Lockdown.':'Tap the floating icon to open peripheral settings.'};
+  }
+  return null;
+}
+var guideTimer=null,RESERVE=0,lastTipKey='',shownKey='';
+function scheduleGuide(){var c0=tipFor(),k0=c0?c0.t+'|'+c0.x:'';if(k0!==lastTipKey){lastTipKey=k0;guideDismissed=false}clearTimeout(guideTimer);if(k0!==shownKey)hideGuide();var slide=!!(S.sheet||S.shade||S.exitDlg||S.wifiPage);guideTimer=slide?setTimeout(updateGuide,290):setTimeout(updateGuide,0)}
+function hideGuide(){shownKey='';['tip','ring','gline','gdot'].forEach(function(i){$(i).classList.remove('on')})}
+function updateGuide(){
+  if(guideDismissed){hideGuide();return}
+  var c=tipFor();if(!c){hideGuide();return}
+  var tgt=document.querySelector(c.t);if(!tgt){hideGuide();return}
+  var r=tgt.getBoundingClientRect();if(r.width<2||r.height<2){hideGuide();return}
+  $('tipText').textContent=c.x;
+  var tb=$('tipBtn');tb.classList.toggle('hidden',!c.btn);if(c.btn){tb.textContent=c.btn[0];tb.setAttribute('data-act2',c.btn[1])}
+  var bk=$('tipBack');bk.classList.toggle('hidden',!c.back);if(c.back)bk.setAttribute('data-act2',c.back);
+  $('tipRow').classList.toggle('hidden',!c.btn&&!c.back);
+  var ck=c.t+'|'+c.x;shownKey=ck;placeGuide(r);
+}
+function placeGuide(r){
+  var vw=window.innerWidth,vh=window.innerHeight,pr=$('phone').getBoundingClientRect(),tip=$('tip'),ring=$('ring'),m=10,gap=26,pad=4;
+  ring.style.left=(r.left-pad)+'px';ring.style.top=(r.top-pad)+'px';ring.style.width=(r.width+pad*2)+'px';ring.style.height=(r.height+pad*2)+'px';
+  tip.style.left='0px';tip.style.top='0px';
+  var w=tip.offsetWidth,h=tip.offsetHeight,cx=r.left+r.width/2,pcx=pr.left+pr.width/2;
+  var left=cx<pcx;if(RESERVE>0)left=true;
+  var x=left?pr.left-gap-w:pr.right+gap;
+  var panelL=vw;
+  if(x<m||x+w>panelL-m||x+w>vw-m){left=!left;x=left?pr.left-gap-w:pr.right+gap}
+  if(x<m)x=m;if(x+w>panelL-m)x=Math.max(m,panelL-m-w);
+  var y=Math.min(Math.max(r.top+r.height/2-h/2,m+34),vh-h-m);
+  tip.style.left=x+'px';tip.style.top=y+'px';
+  // connector from tip edge to ring edge
+  var ex=(x+w/2<r.left+r.width/2)?x+w:x, ey=Math.min(Math.max(r.top+r.height/2,y+16),y+h-16);
+  var tx=(ex>=r.left+r.width/2)?r.right+pad:r.left-pad, ty=r.top+r.height/2;
+  var ln=$('gline');ln.setAttribute('x1',ex);ln.setAttribute('y1',ey);ln.setAttribute('x2',tx);ln.setAttribute('y2',ty);
+  var d=$('gdot');d.setAttribute('cx',tx);d.setAttribute('cy',ty);
+  tip.classList.add('on');ring.classList.add('on');ln.classList.add('on');d.classList.add('on');
+}
+
+/* ---------- event handling ---------- */
+function act(a,arg,el){
+  switch(a){
+   case 'open':openApp(arg);break;
+   case 'go':
+     if(arg==='hexnode_idle'){/* Hexnode app icon: informational only while unmanaged */ break}
+     S.screen=arg;break;
+   case 'inv':var p=arg.split(':');var q=S.apps.inv.q;q[p[0]]=Math.max(0,q[p[0]]+Number(p[1]));break;
+   case 'pchip':S.apps.price.text=arg;S.apps.price.res=null;break;
+   case 'pcheck':var inp=$('priceIn');var t=(inp?inp.value:S.apps.price.text).trim().toUpperCase();S.apps.price.text=t;S.apps.price.res=PRICES[t]?{ok:true,code:t,name:PRICES[t][0],price:PRICES[t][1]}:{ok:false,code:t||'(empty)'};break;
+   case 'scan':
+     if(S.screen==='set_wifi'||S.wifiPage){scan();return}
+     if(S.apps.barcode.scanning)break;S.apps.barcode.scanning=true;S.apps.barcode.res=null;render();
+     later(function(){var b=S.apps.barcode;b.scanning=false;b.res=SCANS[b.n%SCANS.length];b.n++;render()},800);return;
+   case 'clock':var tm=S.apps.time;if(tm.inAt){tm.inAt=null;tm.saved=true}else{tm.inAt=nowStr();tm.saved=false}break;
+   case 'wifi':setWifi(!S.wifi);break;
+   case 'bt':if(!inKiosk())S.bt=!S.bt;break;
+   case 'torch':S.torch=!S.torch;break;
+   case 'net':connectNet(Number(arg));return;
+   case 'addopen':S.addOpen=true;break;
+   case 'addcancel':S.addOpen=false;break;
+   case 'addsave':var v=($('ssidIn')&&$('ssidIn').value||'').trim();if(v&&S.nets.indexOf(v)<0)S.nets.push(v);S.addOpen=false;break;
+   case 'install':doInstall(arg);return;
+   case 'activate':activate();return;
+   case 'sheetwifi':S.sheet='wifi';break;
+   case 'sheetloc':S.sheet='loc';break;
+   case 'sheetback':S.sheet='main';break;
+   case 'seemore':openWifiPage();break;
+   case 'wpclose':closeWifiPage(false);break;
+   case 'checkin':S.loc.note=($('locNote')&&$('locNote').value)||'';S.loc.done=true;break;
+   case 'sync':doSync();return;
+   case 'exitopen':S.sheet=null;S.exitDlg=true;S.exitErr=false;S.exitPwVal=EXIT_PW;break;
+   case 'exitcancel':S.exitDlg=false;S.exitErr=false;break;
+   case 'exitgo':var pw=$('exitPw')?$('exitPw').value:'';tryExit(pw);break;
+   case 'clearrec':S.recent=[];break;
+  }
+  render();
+  if(a==='addopen'&&$('ssidIn'))$('ssidIn').focus();
+  if(a==='exitopen'&&$('exitPw'))setTimeout(function(){if($('exitPw'))$('exitPw').focus()},60);
+  if(a==='exitgo'&&S.exitErr&&$('exitPw')){S.exitPwVal='';$('exitPw').value='';$('exitPw').focus();$('exitdlg').classList.remove('shake');void $('exitdlg').offsetWidth;$('exitdlg').classList.add('shake')}
+}
+$('scr').addEventListener('click',function(e){
+  var el=e.target.closest('[data-act]');if(!el||!$('scr').contains(el))return;
+  if(el.disabled)return;
+  var a=el.getAttribute('data-act'),arg=el.getAttribute('data-arg');
+  // a nested switch inside the flashlight row also carries data-act: handle once
+  if(el.classList.contains('sw')&&el.parentElement&&el.parentElement.getAttribute('data-act')===a){e.stopPropagation();return}
+  act(a,arg,el);
+});
+$('scr').addEventListener('input',function(e){
+  var t=e.target;
+  if(t.getAttribute&&t.getAttribute('data-range')==='bright'){S.bright=Number(t.value)/100;t.style.setProperty('--p',Math.round((t.value-20)/0.8)+'%');$('dim').style.opacity=((1-S.bright)*0.75).toFixed(3);
+    var all=document.querySelectorAll('[data-range=bright]');for(var i=0;i<all.length;i++){if(all[i]!==t){all[i].value=t.value;all[i].style.setProperty('--p',Math.round((t.value-20)/0.8)+'%')}}return}
+  if(t.id==='priceIn'){S.apps.price.text=t.value}
+  if(t.id==='locNote'){S.loc.note=t.value}
+  if(t.id==='exitPw'){S.exitPwVal=t.value}
+});
+$('scr').addEventListener('submit',function(e){e.preventDefault()});
+$('scr').addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.target.id==='exitPw'){act('exitgo');}
+  if(e.key==='Enter'&&e.target.id==='priceIn'){e.preventDefault();act('pcheck')}
+  if(e.key==='Enter'&&e.target.id==='ssidIn'){e.preventDefault();act('addsave')}
+  if(e.key==='Escape'){goBack();render()}
+});
+document.addEventListener('submit',function(e){
+  if(e.target&&e.target.id==='chatForm'){e.preventDefault();var i=$('chatIn'),v=i.value.trim();if(v){S.apps.chat.sent.push(v);render();var n=$('chatIn');if(n)n.focus();var b=$('chatBody');if(b)b.scrollTop=b.scrollHeight}}
+});
+$('navBack').innerHTML=IC.nback;$('navHome').innerHTML=IC.home;$('navRec').innerHTML=IC.recents;
+$('fab').innerHTML=IC.sliders;
+$('navBack').addEventListener('click',function(){goBack();render()});
+$('navHome').addEventListener('click',function(){goHome();render()});
+$('navRec').addEventListener('click',function(){if(inKiosk()||S.phase!=='idle')return;S.shade=false;S.recents=!S.recents;render()});
+$('fab').addEventListener('click',function(){openSheet();render()});
+$('scrim').addEventListener('click',function(){if(S.exitDlg){return}S.sheet=null;S.shade=false;render()});
+
+// top edge: quick settings in the unmanaged state; nothing in kiosk
+var drag=null;
+$('topzone').addEventListener('pointerdown',function(e){drag={y:e.clientY,moved:false};try{$('topzone').setPointerCapture(e.pointerId)}catch(x){}});
+$('topzone').addEventListener('pointermove',function(e){if(drag&&e.clientY-drag.y>14)drag.moved=true});
+$('topzone').addEventListener('pointerup',function(e){
+  if(!drag)return;var d=drag;drag=null;
+  var big=d.moved||Math.abs(e.clientY-d.y)<6;
+  if(inKiosk()){S.flags.shade=true;render();return}
+  if(S.phase!=='idle')return;
+  if(big){S.shade=!S.shade;S.recents=false;render()}
+});
+$('topzone').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();if(inKiosk()){S.flags.shade=true;render()}else if(S.phase==='idle'){S.shade=!S.shade;render()}}});
+$('shade').addEventListener('pointerdown',function(e){if(e.target===$('shade')){drag={y:e.clientY,moved:false,shade:true}}});
+$('shade').addEventListener('pointerup',function(e){if(drag&&drag.shade&&drag.y-e.clientY>30){S.shade=false;render()}drag=null});
+
+// kiosk home: documented gesture = tap three times, then swipe down on the right side
+var gz=$('gzone'),gd=null;
+gz.addEventListener('pointerdown',function(e){gd={x:e.clientX,y:e.clientY};try{gz.setPointerCapture(e.pointerId)}catch(x){}});
+gz.addEventListener('pointerup',function(e){
+  if(!gd)return;var dy=e.clientY-gd.y,dx=Math.abs(e.clientX-gd.x);gd=null;
+  if(!inKiosk()||S.screen!=='khome')return;
+  var now=Date.now();
+  if(dy>50&&S.armed){S.armed=false;S.taps=[];openSheet();render();return}
+  if(Math.abs(dy)<8&&dx<8){S.taps=S.taps.filter(function(t){return now-t<1600});S.taps.push(now);if(S.taps.length>=3){S.armed=true;later(function(){S.armed=false},2500)}}
+});
+
+/* demo controls (pill, top-left) */
+$('btnReset').addEventListener('click',resetAll);
+$('btnTip').addEventListener('click',function(){guideDismissed=false;updateGuide()});
+$('tipX').addEventListener('click',function(){guideDismissed=true;hideGuide()});
+$('tipBtn').addEventListener('click',function(){var a=$('tipBtn').getAttribute('data-act2');
+  if(a==='apply')applyPolicy();else if(a==='reset')resetAll();else if(a==='shade'){S.flags.shade=true;render()}});
+$('tipBack').addEventListener('click',function(){var a=$('tipBack').getAttribute('data-act2');if(a==='unapply')unapply()});
+function resetAll(){clearAll();S=fresh();guideDismissed=false;lastKey='';renderHomes();render()}
+// guided tip dismiss state resets whenever the tip target changes
+
+
+/* ---------- layout: scale the fixed-size phone to the stage ---------- */
+function layout(){
+  var st=$('stage').getBoundingClientRect(),W=414,H=868;
+  RESERVE=st.width<1000?280:0;var s=Math.min((st.width-40-RESERVE)/W,(st.height-40)/H,1.6);if(s<0.3)s=0.3;
+  $('phone').style.transform='scale('+s+')';
+  var w=$('phoneWrap');w.style.marginLeft=RESERVE+'px';w.style.width=(W*s)+'px';w.style.height=(H*s)+'px';
+  scheduleGuide();
+}
+window.addEventListener('resize',layout);
+
+/* live clock refresh (display only) */
+setInterval(function(){var c=nowStr();$('sbClock').textContent=c;$('hClock').textContent=c.replace(/\s?[AP]M/i,'')},20000);
+
+S=fresh();renderHomes();layout();render();
+window.__kioskDemo={get state(){return JSON.parse(JSON.stringify(S))},get tip(){var c=tipFor();return c?c.x:null}};
+})();
+</script>
+</body>
+</html>

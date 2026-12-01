@@ -28,5 +28,11 @@
     "description": "Interactive demonstration of app blocking and web filtering on macOS devices. Learn how to control app access and manage web content policies.",
     "url": "demos/hexnode-macos-app-blocklist-web-filter.html",
     "tags": ["macOS", "App Management", "Web Filtering", "Policy Control", "Security"]
+  },
+  {
+    "title": "Hexnode Android Multi-App Kiosk",
+    "description": "Interactive demonstration of Android multi-app kiosk mode with Hexnode. See how to restrict device access to specific applications and manage Android deployments.",
+    "url": "demos/hexnode-android-multi-app-kiosk.html",
+    "tags": ["Android", "Kiosk Mode", "Device Restrictions", "App Management", "Mobile Device Management"]
   }
 ]
