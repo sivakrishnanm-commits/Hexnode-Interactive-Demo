@@ -21,9 +21,9 @@ input{font:inherit}
 .center{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center}
 
 /* ============ Windows 11 sign-in (local account) ============ */
-#s-login{background:#16233d;overflow:hidden}
-#s-login .bgwall{position:absolute;left:-6%;top:-6%;width:112%;height:112%;filter:blur(26px) brightness(.62) saturate(1.15)}
-#s-login .shade{position:absolute;inset:0;background:rgba(0,0,0,.22)}
+#s-login,#s-link,#s-create{background:#16233d;overflow:hidden}
+.bgwall{position:absolute;left:-6%;top:-6%;width:112%;height:112%;filter:blur(26px) brightness(.62) saturate(1.15)}
+#s-login .shade,#s-link .shade,#s-create .shade{position:absolute;inset:0;background:rgba(0,0,0,.22)}
 .avatar{width:10rem;height:10rem;border-radius:50%;background:#7a7f88;display:grid;place-items:center;box-shadow:0 .2rem 1.2rem rgba(0,0,0,.25)}
 .avatar svg.glyph{width:60%;height:60%}
 .uname{font-size:1.75rem;font-weight:600;margin:1.1rem 0 1.3rem;text-shadow:0 1px 6px rgba(0,0,0,.35)}
@@ -82,6 +82,43 @@ input{font:inherit}
 .arrow-btn{width:2.3rem;height:2.3rem;border-radius:.4rem;display:grid;place-items:center;color:rgba(255,255,255,.75);transition:background .15s}
 .arrow-btn:hover{background:rgba(255,255,255,.14);color:#fff}
 .arrow-btn svg{width:1.2rem;height:1.2rem}
+
+/* ============ Account-linking dialog (Hexnode Access) ============ */
+.ldlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:39rem;max-width:94vw;background:#fbf9f3;color:#3b3b3f;border-radius:.5rem;box-shadow:0 .8rem 2.8rem rgba(0,0,0,.5);overflow:hidden;font-family:"Segoe UI","Segoe UI Variable Text",system-ui,sans-serif}
+.lhead{height:7.2rem;background:#dce3f5;display:grid;place-items:center}
+.lphold{border:1px dashed #8a93ad;color:#6b7390;font-size:.95rem;padding:.7rem 1.6rem;border-radius:.3rem;letter-spacing:.02em}
+.lbody{padding:2.2rem 2.4rem 1.8rem}
+.lprompt{font-size:1rem;color:#444;text-align:center}
+.tiles{display:flex;gap:1.6rem;padding:2rem 0 0 4.5rem;min-height:15rem}
+.tile{width:9.6rem;display:flex;flex-direction:column;align-items:center;gap:.5rem}
+.tavatar{width:3.6rem;height:3.6rem;border-radius:50%;background:#e1e5f0;display:grid;place-items:center;color:#6a6f80}
+.tavatar svg{width:1.7rem;height:1.7rem}
+.tname{font-size:.95rem;color:#55555c}
+.tconn{font-size:.9rem;color:#2f6fd0;margin-top:.7rem;padding:.2rem .5rem;border-radius:.25rem}
+.tconn:hover:not(:disabled){background:rgba(47,111,208,.1);text-decoration:underline}
+.tconn:disabled{color:#a9aebb;cursor:default}
+.tconn:focus-visible,.lbtn:focus-visible,.tpw .go:focus-visible{outline:2px solid #2f6fd0}
+.tpw{display:flex;align-items:center;margin-top:.5rem;width:9.8rem;height:2.1rem;background:#fff;border:1px solid #b9bfce;border-bottom:2px solid #2f6fd0;border-radius:.25rem;padding-left:.5rem}
+.tpw input{flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:.9rem;color:#222;letter-spacing:.05em}
+.tpw .go{width:2rem;height:100%;display:grid;place-items:center;color:#2f6fd0}
+.tpw .go:hover{background:rgba(47,111,208,.12)}
+.tpw .go svg{width:1rem;height:1rem}
+.lfoot{display:flex;justify-content:flex-end;align-items:center;gap:1.4rem;margin-top:.6rem}
+.lcancel{font-size:.95rem;color:#85858c;padding:.4rem .9rem}
+.lbtn{min-width:9.5rem;height:2.6rem;background:#2f86e6;color:#fff;font-size:1rem;font-weight:600;border-radius:.2rem}
+.lbtn:hover:not(:disabled){background:#2576d2}
+.lbtn:disabled,.lcancel:disabled{opacity:.45;cursor:default}
+
+/* ============ Create local account (Skip path) ============ */
+.cfcol{width:18.5rem;display:flex;flex-direction:column;gap:.9rem;margin-top:2.2rem}
+.cf{display:flex;align-items:center;height:2.5rem;background:rgba(70,74,92,.6);border:1px solid rgba(255,255,255,.4);padding:0 .3rem 0 .85rem;color:#fff;font-size:1rem}
+.cf input{flex:1;min-width:0;background:transparent;border:0;color:inherit;outline:none;font-size:1rem;letter-spacing:.05em}
+.cf.act{background:rgba(255,255,255,.88);color:#222;border-color:#3a6fd8}
+.cf .ib{width:2rem;height:2rem;display:grid;place-items:center;color:#555}
+.cf .ib svg{width:1rem;height:1rem}
+.cf .go{width:2.2rem;height:2rem;background:rgba(80,86,110,.65);color:#fff;display:grid;place-items:center}
+.cf .go:hover{background:rgba(80,86,110,.9)}
+.cf .go svg{width:1.1rem;height:1.1rem}
 
 /* ============ Welcome ============ */
 #s-welcome{background:radial-gradient(120% 90% at 30% 20%,#1e5fd0 0%,#0b2f7a 55%,#06163d 100%);display:grid;place-items:center}
@@ -248,6 +285,56 @@ input{font:inherit}
   </div>
 </section>
 
+<!-- ================= Account linking dialog ================= -->
+<section id="s-link" class="screen" aria-label="Connect a local account to your cloud identity">
+  <svg class="bgwall" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#wallpaper" width="1600" height="900"/></svg>
+  <div class="shade"></div>
+  <div class="ldlg" role="dialog" aria-label="Connect with your cloud identity">
+    <div class="lhead"><div class="lphold" aria-hidden="true">Your company logo</div></div>
+    <div class="lbody">
+      <div class="lprompt">Select any local account to connect with your cloud identity</div>
+      <div class="tiles">
+        <div class="tile">
+          <div class="tavatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></div>
+          <div class="tname">Admin</div>
+          <button class="tconn" type="button" disabled aria-label="Connect Admin (not available in this demo)">Connect</button>
+        </div>
+        <div class="tile">
+          <div class="tavatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></div>
+          <div class="tname">Alex Morgan</div>
+          <button id="linkConnect" class="tconn" type="button" aria-label="Connect Alex Morgan">Connect</button>
+          <form id="linkPwForm" class="tpw hidden" autocomplete="off">
+            <input id="linkPw" type="password" value="DemoPass123" readonly aria-label="Alex Morgan local account password (pre-filled demo value)">
+            <button id="linkPwGo" class="go" type="submit" aria-label="Continue"><svg><use href="#arrowR"/></svg></button>
+          </form>
+        </div>
+      </div>
+      <div class="lfoot">
+        <button class="lcancel" type="button" disabled aria-label="Cancel (not available in this demo)">Cancel</button>
+        <button id="linkSkip" class="lbtn" type="button">Skip</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Create local account (Skip path) ================= -->
+<section id="s-create" class="screen" aria-label="Create a local account">
+  <svg class="bgwall" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#wallpaper" width="1600" height="900"/></svg>
+  <div class="shade"></div>
+  <div class="center">
+    <div class="hxtile"><img id="hxCreate" alt="Hexnode"></div>
+    <form id="createForm" class="cfcol" autocomplete="off">
+      <div class="cf"><input type="text" value="alex.morgan" readonly aria-label="Local account name"></div>
+      <div class="cf"><input id="cpw1" type="password" value="DemoPass123" readonly aria-label="Password (pre-filled demo value)"></div>
+      <div class="cf act">
+        <input id="cpw2" type="password" value="DemoPass123" readonly aria-label="Confirm password (pre-filled demo value)">
+        <button id="createEye" class="ib" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button id="createGo" class="go" type="submit" aria-label="Confirm password and continue"><svg><use href="#arrowR"/></svg></button>
+      </div>
+    </form>
+  </div>
+</section>
+
 <!-- ================= Welcome ================= -->
 <section id="s-welcome" class="screen" aria-label="Signing in" aria-live="polite">
   <div class="wel"><div class="t">Welcome</div><div class="spin" aria-hidden="true"></div></div>
@@ -299,32 +386,40 @@ input{font:inherit}
 
   /* ---------- Scenario ----------
      Act 1: PC without Hexnode Access  -> local password -> desktop
-     Act 2: PC with Hexnode Access     -> local password -> company IdP sign-in -> one-time code -> desktop */
+     Act 2: PC with Hexnode Access     -> Hexnode Access screen -> company IdP sign-in -> one-time code
+                                       -> link dialog -> Connect (password) or Skip (new account) -> desktop */
+  var path = null;   // "connect" | "skip": which exit of the linking dialog the viewer took
   var TIPS = {
     a1_pw:      { target: "loginGo",  text: "The password is filled in. Select the arrow to sign in.", prefer: ["right", "bottom"] },
     a1_desktop: { target: "startBtn", text: "With only a password, anyone who knows it gets in.", prefer: ["top"], btn: "See it with Hexnode Access", act: "toAct2" },
-    a2_pw:      { target: "loginGo",  text: "Same password screen. Select the arrow to sign in.", prefer: ["right", "bottom"] },
-    a2_hx:      { target: "hxGo",     text: "Hexnode Access opens its own sign-in screen. Select the arrow to continue.", prefer: ["right", "bottom"] },
+    a2_hx:      { target: "hxGo",     text: "With Hexnode Access, the PC asks for your work account first. Select the arrow.", prefer: ["right", "bottom"] },
     a2_email:   { target: "msNext",   text: "This is your company\u2019s sign-in. Your email is filled in. Select Next.", prefer: ["right", "bottom", "left"] },
     a2_pass:    { target: "msSignIn", text: "Your password is filled in. Select Sign in.", prefer: ["right", "bottom", "left"] },
-    a2_otp:     { target: "msVerify", text: "A one-time code is sent to Alex’s phone. It’s filled in for this demo. Select Verify.", prefer: ["right", "bottom", "left"] },
-    a2_desktop: { target: "startBtn", text: "Alex signed in with the local password and the company identity provider’s verification. That’s the end of this demo.", prefer: ["top"], btn: "Try again", act: "reset" }
+    a2_otp:     { target: "msVerify", text: "A one-time code is sent to Alex\u2019s phone. It\u2019s filled in for this demo. Select Verify.", prefer: ["right", "bottom", "left"] },
+    a2_link:    { target: "linkConnect", text: "Alex already has a local account. Select Connect to link it to the work identity.", prefer: ["right", "bottom"] },
+    a2_linkpw:  { target: "linkPwGo", text: "Enter Alex\u2019s local account password (filled in). Select the arrow.", prefer: ["right", "bottom"] },
+    a2_create:  { target: "createGo", text: "A local account is created for the work identity. Its password is filled in. Select the arrow.", prefer: ["right", "bottom"] },
+    a2_desktop: { target: "startBtn", prefer: ["top"], btn: "Try again", act: "reset",
+                  text: function () { return path === "skip"
+                    ? "Alex signed in with the company identity provider\u2019s verification and a new local account. That\u2019s the end of this demo."
+                    : "Alex signed in with the company identity provider\u2019s verification and the local account password. That\u2019s the end of this demo."; } }
   };
   // Back is offered only on steps before sign-in completes (not during or after it)
-  var BACK = { a2_pw: "a1_desktop", a2_hx: "a2_pw", a2_email: "a2_hx", a2_pass: "a2_email", a2_otp: "a2_pass" };
+  var BACK = { a2_hx: "a1_desktop", a2_email: "a2_hx", a2_pass: "a2_email", a2_otp: "a2_pass", a2_link: "a2_otp", a2_linkpw: "a2_link", a2_create: "a2_link" };
   var LABEL_OF = { a1_desktop: "See it with Hexnode Access", a2_desktop: "Try again" };
 
   var SCREEN_OF = {
     a1_pw: "login", a1_welcome: "welcome", a1_desktop: "desktop",
-    a2_pw: "login", a2_hx: "hx", a2_email: "ms", a2_pass: "ms", a2_busy: "ms", a2_otp: "ms", a2_busy2: "ms",
+    a2_hx: "hx", a2_email: "ms", a2_pass: "ms", a2_busy: "ms", a2_otp: "ms", a2_busy2: "ms",
+    a2_link: "link", a2_linkpw: "link", a2_create: "create",
     a2_welcome: "welcome", a2_desktop: "desktop"
   };
   var STEP_OF = { a2_email: "email", a2_pass: "pass", a2_busy: "pass", a2_otp: "otp", a2_busy2: "otp" };
-  var FOCUS_OF = { a1_pw: "loginGo", a2_pw: "loginGo", a2_hx: "hxGo", a2_email: "msNext", a2_pass: "msSignIn", a2_otp: "msVerify" };
+  var FOCUS_OF = { a1_pw: "loginGo", a2_hx: "hxGo", a2_email: "msNext", a2_pass: "msSignIn", a2_otp: "msVerify", a2_link: "linkConnect", a2_linkpw: "linkPwGo", a2_create: "createGo" };
 
   var state = "a1_pw", epoch = 0, timers = [], dismissed = false, tipTimer = null, readyAt = 0;
   function ready() { return Date.now() >= readyAt; }   // ignore clicks while a screen is still fading in (stops double-click skips)
-  var screens = { login: $("s-login"), hx: $("s-hx"), ms: $("s-ms"), welcome: $("s-welcome"), desktop: $("s-desktop") };
+  var screens = { login: $("s-login"), hx: $("s-hx"), link: $("s-link"), create: $("s-create"), ms: $("s-ms"), welcome: $("s-welcome"), desktop: $("s-desktop") };
 
   function later(fn, ms) {
     var e = epoch;
@@ -350,6 +445,10 @@ input{font:inherit}
     $("msWin").classList.toggle("busy", state === "a2_busy" || state === "a2_busy2");
     $("msSignIn").disabled = state === "a2_busy";
     $("msVerify").disabled = state === "a2_busy2";
+    // linking dialog states: account list (a2_link) or inline password for Alex (a2_linkpw)
+    $("linkConnect").classList.toggle("hidden", state === "a2_linkpw");
+    $("linkPwForm").classList.toggle("hidden", state !== "a2_linkpw");
+    $("linkSkip").disabled = state !== "a2_link";
     $("labelBtn").classList.add("hidden");
 
     hideTip();
@@ -369,7 +468,7 @@ input{font:inherit}
   function updateTip() {
     var cfg = TIPS[state];
     if (!cfg || dismissed) { hideTip(); return; }
-    $("tipText").textContent = cfg.text;
+    $("tipText").textContent = typeof cfg.text === "function" ? cfg.text() : cfg.text;
     var b = $("tipBtn");
     b.classList.toggle("hidden", !cfg.btn);
     if (cfg.btn) b.textContent = cfg.btn;
@@ -432,8 +531,6 @@ input{font:inherit}
     if (state === "a1_pw") {
       setState("a1_welcome");
       later(function () { setState("a1_desktop"); }, 1500);
-    } else if (state === "a2_pw") {
-      setState("a2_hx");                                  // Hexnode Access opens its own sign-in screen
     }
   });
 
@@ -452,16 +549,28 @@ input{font:inherit}
     e.preventDefault();
     if (!ready() || state !== "a2_otp") return;
     setState("a2_busy2");
-    later(function () {
-      setState("a2_welcome");
-      later(function () { setState("a2_desktop"); }, 1600);
-    }, 900);
+    later(function () { setState("a2_link"); }, 900);   // verified -> Hexnode Access offers to link a local account
+  });
+
+  function toDesktop() {
+    setState("a2_welcome");
+    later(function () { setState("a2_desktop"); }, 1600);
+  }
+  $("linkConnect").addEventListener("click", function () { if (ready() && state === "a2_link") setState("a2_linkpw"); });
+  $("linkSkip").addEventListener("click", function () { if (ready() && state === "a2_link") setState("a2_create"); });
+  $("linkPwForm").addEventListener("submit", function (e) { e.preventDefault(); if (ready() && state === "a2_linkpw") { path = "connect"; toDesktop(); } });
+  $("createForm").addEventListener("submit", function (e) { e.preventDefault(); if (ready() && state === "a2_create") { path = "skip"; toDesktop(); } });
+  $("createEye").addEventListener("click", function () {
+    if (state !== "a2_create") return;
+    var show = $("cpw1").type === "password";
+    $("cpw1").type = show ? "text" : "password"; $("cpw2").type = show ? "text" : "password";
+    $("createEye").setAttribute("aria-label", show ? "Hide password" : "Show password");
   });
 
   /* ---------- Guidance controls ---------- */
   function run(act) {
-    if (act === "toAct2") { clearAll(); setState("a2_pw"); }
-    else if (act === "reset") { clearAll(); setState("a1_pw"); }
+    if (act === "toAct2") { clearAll(); path = null; setState("a2_hx"); }
+    else if (act === "reset") { clearAll(); path = null; $("cpw1").type = $("cpw2").type = "password"; $("createEye").setAttribute("aria-label", "Show password"); setState("a1_pw"); }
   }
   $("tipX").addEventListener("click", function () {
     dismissed = true; hideTip();
@@ -480,7 +589,7 @@ input{font:inherit}
   }
   clock(); setInterval(clock, 20000);
 
-  $("hxSmall").src = document.querySelector(".hxtile img").src;   // reuse the one embedded icon
+  $("hxSmall").src = $("hxCreate").src = document.querySelector(".hxtile img").src;   // reuse the one embedded icon
   setState("a1_pw");
 })();
 </script>
