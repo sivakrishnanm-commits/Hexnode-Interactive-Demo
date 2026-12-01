@@ -646,12 +646,12 @@ function render(){
 /* ---------- guided tips (demo layer, outside the device) ---------- */
 function tipFor(){
   var f=S.flags;
-  if(S.mode==='exited')return {t:'#ic-settings',x:'That is the end of this demo. After the password, the device is back to normal and the hidden apps return.',btn:['Try again','reset']};
+  if(S.mode==='exited')return {t:'#scr',noRing:1,x:'That is the end of this demo. After the password, the device is back to normal and the hidden apps return.',btn:['Try again','reset']};
   if(S.mode==='unmanaged'){
     if(S.phase==='applying')return null;
     if(S.phase==='activation')return {t:'#btnActivate',x:'A prompt asks the user to activate kiosk mode. Select ACTIVATE.',back:'unapply'};
     if(S.phase==='activating')return null;
-    if(S.screen==='home'&&!S.shade&&!S.recents)return {t:'#ic-settings',x:'Today the user can open Settings, install apps from the Play Store and pull down the shade. Try them, then apply the policy.',btn:['Apply kiosk policy','apply']};
+    if(S.screen==='home'&&!S.shade&&!S.recents)return {t:'#scr',noRing:1,x:'Today the user can open Settings, install apps from the Play Store and pull down the shade. Try them, then apply the policy.',btn:['Apply kiosk policy','apply']};
     if(S.screen!=='home'&&!S.shade&&!S.recents)return {t:'#navHome',x:'Everything is open. Tap Home when you are done looking.'};
     return null;
   }
@@ -682,7 +682,7 @@ function updateGuide(){
   var tb=$('tipBtn');tb.classList.toggle('hidden',!c.btn);if(c.btn){tb.textContent=c.btn[0];tb.setAttribute('data-act2',c.btn[1])}
   var bk=$('tipBack');bk.classList.toggle('hidden',!c.back);if(c.back)bk.setAttribute('data-act2',c.back);
   $('tipRow').classList.toggle('hidden',!c.btn&&!c.back);
-  var ck=c.t+'|'+c.x;shownKey=ck;placeGuide(r);
+  var ck=c.t+'|'+c.x;shownKey=ck;placeGuide(r);if(c.noRing){['ring','gline','gdot'].forEach(function(i){$(i).classList.remove('on')})}
 }
 function placeGuide(r){
   var vw=window.innerWidth,vh=window.innerHeight,pr=$('phone').getBoundingClientRect(),tip=$('tip'),ring=$('ring'),m=10,gap=26,pad=4;
